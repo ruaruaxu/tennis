@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 PT = ZoneInfo('America/Los_Angeles')
 NOW = dt.datetime.now(PT)
-DAYS = [(NOW.date() + dt.timedelta(days=i)).isoformat() for i in range(3)]
+DAYS = [(NOW.date() + dt.timedelta(days=i)).isoformat() for i in range(7)]
 
 
 def session():

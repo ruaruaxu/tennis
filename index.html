@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tennis courts near Berkeley</title>
-<meta name="description" content="Free hours at public tennis courts in Berkeley and Oakland for the next three days, on one page.">
+<meta name="description" content="Free hours at public tennis courts in Berkeley and Oakland for the next seven days, on one page.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><clipPath id='c'><circle cx='16' cy='16' r='14'/></clipPath><circle cx='16' cy='16' r='14' fill='%23c6e000'/><g fill='none' stroke='%23000' stroke-width='2.6'><g clip-path='url(%23c)'><circle cx='-1' cy='16' r='10'/><circle cx='33' cy='16' r='10'/></g><circle cx='16' cy='16' r='13.7'/></g></svg>">
 <style>
-:root{--f:clamp(17px,1.02vw,20px);--name:calc(var(--f)*11.8);--say:calc(var(--f)*16.5)}
+:root{--f:clamp(17px,1.02vw,20px);--name:calc(var(--f)*11.8);--say:calc(var(--f)*8.5)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0 auto;width:min(1000px,100vw - 40px);padding:calc(var(--f)*5) 0 calc(var(--f)*4);position:relative;background:#fff;color:#000;font:var(--f)/1.45 "Times New Roman",Times,serif;text-wrap:pretty}
 a,a:visited,select,button{color:#00e;text-decoration:none}
 a:hover,button:hover{text-decoration:underline}
-/* the same button as on wenruixu.com */
-#back{position:absolute;top:12px;left:50%;transform:translateX(-50%);border:1px solid #000;padding:.3em .9em;font-weight:700;line-height:1.45;white-space:nowrap}#back a+a{margin-left:.9em}
+/* the same box as on wenruixu.com */
+#other{position:absolute;top:12px;left:50%;transform:translateX(-50%);border:1px solid #000;padding:.3em .9em;font-weight:700;line-height:1.45;white-space:nowrap}
+#home{position:absolute;top:calc(12px + .5em);left:0}
 h1{font-size:2em;line-height:1.15;margin:0 0 .4em}
 h2{font-size:1.25em;line-height:1.3;margin:2.2em 0 .5em}
 p{margin:0 0 .7em}
@@ -33,26 +34,33 @@ button{font:inherit;background:none;border:0;padding:0;text-align:left;cursor:po
 .plot{position:relative;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .line{position:absolute;z-index:1;top:1.45em;bottom:0;border-left:1px solid #000;pointer-events:none;left:calc(var(--name) + (100% - var(--name) - var(--say))*var(--at))}
 .name{display:flex;justify-content:space-between;padding-right:1em}
-.plot{padding:5px 0;min-height:1.62em;display:flex;flex-direction:column;justify-content:center;gap:3px;background:repeating-linear-gradient(90deg,#0002 0 1px,transparent 1px calc(100%/16*3))}
-.court{position:relative;height:3px}
-.court i{position:absolute;left:0;top:1px;height:1px;background:#00e}
-.court i.on{top:0;height:3px}
-.no{margin-right:.55em}.part{white-space:nowrap}
+.plot{height:2.1em;background:repeating-linear-gradient(90deg,#0002 0 1px,transparent 1px calc(100%*var(--step)))}
+.plot i{position:absolute;top:calc(50% - 1px);height:2px;background:#00e}
+.plot i.mine{top:calc(50% - 3px);height:6px}
+.plot b{position:absolute;z-index:2;top:50%;transform:translate(-50%,-50%);width:1.5em;height:1.5em;border-radius:50%;background:#00e;color:#fff;text-align:center;font-size:.95em;line-height:1.5}
+.scale .name,.scale .say{position:static;transform:none}.scale>*{align-self:start}
+.line{z-index:0}
+.notes{list-style:none;margin:1.2em 0 0;padding:0}.notes li{margin-bottom:.25em}
 footer{margin-top:2.5em}
-@media(max-width:700px){#chart .scale{grid-template-columns:1fr}.scale>:first-child,.scale>:last-child{display:none}
- .row{grid-template-columns:auto 1fr;margin-top:.5em}.row .plot{grid-row:2;grid-column:1/-1}.say{text-align:right;font-size:.85em;padding-left:.8em}.name{white-space:nowrap;padding:0;gap:.6em;justify-content:flex-start}
+@media(max-width:700px){#other{left:auto;right:0;transform:none}#chart .scale{grid-template-columns:1fr}#chart .scale>.name,#chart .scale>.say{display:none}
+ .row{grid-template-columns:auto 1fr;margin-top:.5em}.row .plot{grid-row:2;grid-column:1/-1;height:1.5em}.say{text-align:right;font-size:.85em;padding-left:.8em}.name{white-space:nowrap;padding:0;gap:.6em;justify-content:flex-start}
  .line{display:none}.plot::after{content:"";position:absolute;top:0;bottom:0;left:calc(100%*var(--at));border-left:1px solid #000}
  .scale span:first-child{transform:none}}
 </style>
 </head>
 <body>
-<nav id="back"><a href="../tahoe/">[Tahoe]</a><a href="https://wenruixu.com/">[Back to Wenrui Xu]</a></nav>
+<a id="home" class="small" href="https://wenruixu.com/">[Back to Wenrui Xu]</a>
+<nav id="other"><a href="../tahoe/">[<span aria-hidden="true">⛷️</span> Tahoe]</a></nav>
 <h1>Tennis courts near Berkeley</h1>
 <p id="ask">I want to play <select id="day" aria-label="Day"></select> at <select id="time" aria-label="Start time"></select> in <select id="city" aria-label="City"><option value="">any city</option><option>Berkeley</option><option>Oakland</option></select>.</p>
 <p id="answer" aria-live="polite">Loading the free hours…</p>
 <div id="chart"></div>
-<p class="small" style="margin-top:1.2em">Each line is one court, drawn while it is free, and bold if you can play for an hour or more. Drag across the chart to change the time.</p>
-<p class="small">Nearest to downtown Berkeley first. Prices are per hour for Berkeley residents, day and night. Others pay $10 in Berkeley, and Oakland residents pay $10 in Oakland or $12 at Davie. Walk-up courts cannot be booked. Oakland’s courts, except Davie, are free to use when nobody has booked them. There are no lights at Berkeley Rose Garden, Cedar Rose, Chabot and Athol Plaza.</p>
+<ul class="notes small">
+<li>The circle is how many courts are free. Drag it to another time, or click a park to book.</li>
+<li>Prices are per hour for Berkeley residents. Others pay $10 in Berkeley, and Oakland residents pay $2 less in Oakland.</li>
+<li>Walk-up only: one more court each at Grove Park, Berkeley Rose Garden and Cedar Rose Park, and any unbooked court in Oakland except Davie, for free.</li>
+<li>No lights: Berkeley Rose Garden, Cedar Rose Park, Chabot and Athol Plaza.</li>
+</ul>
 
 <h2>Albany</h2>
 <p>Memorial Park, 1325 Portland Avenue. Terrace Park, 1548 Terrace Street. Ocean View Park, 900 Buchanan Street. Open 8 AM to 10 PM, $12 an hour for residents and $14 for others. This page cannot read Albany’s free hours, so look for them on <a href="https://www.albanyca.gov/Departments/Recreation-Community-Services/Tennis-Pickleball-Courts">the city’s site</a>.</p>
