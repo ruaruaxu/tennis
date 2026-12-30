@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 fetch.py
-      - run: mkdir site && cp index.html tennis.js data.json site/
+      - run: mkdir site && cp index.html map.js tennis.js data.json site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

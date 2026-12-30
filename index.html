@@ -7,7 +7,7 @@
 <meta name="description" content="Free hours at public tennis courts in Berkeley and Oakland for the next seven days, on one page.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><clipPath id='c'><circle cx='16' cy='16' r='14'/></clipPath><circle cx='16' cy='16' r='14' fill='%23c6e000'/><g fill='none' stroke='%23000' stroke-width='2.6'><g clip-path='url(%23c)'><circle cx='-1' cy='16' r='10'/><circle cx='33' cy='16' r='10'/></g><circle cx='16' cy='16' r='13.7'/></g></svg>">
 <style>
-:root{--f:clamp(17px,1.02vw,20px);--name:calc(var(--f)*13);--say:calc(var(--f)*6.5)}
+:root{--f:clamp(17px,1.02vw,20px);--name:calc(var(--f)*13.9);--say:calc(var(--f)*6.5)}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0 auto;width:min(1000px,100vw - 40px);padding:calc(var(--f)*5) 0 calc(var(--f)*4);position:relative;background:#fff;color:#000;font:var(--f)/1.45 "Times New Roman",Times,serif;text-wrap:pretty}
@@ -25,7 +25,19 @@ button{font:inherit;background:none;border:0;padding:0;text-align:left;cursor:po
 :focus-visible{outline:2px solid #00e;outline-offset:3px}
 #ask{font-size:1.25em;line-height:1.6;margin-bottom:.5em}
 /* the chart: names, time, and what the chosen time means */
-#chart{position:relative;margin-top:1.4em}
+/* the map behind the page says the same as the chart */
+body{text-shadow:0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}.plot{text-shadow:none}
+#map{position:fixed;inset:0;width:100%;height:100%;z-index:-1;overflow:visible}
+#map path{fill:none;stroke-linejoin:round;stroke-linecap:round}#map path{vector-effect:non-scaling-stroke}.shore{stroke:#ccc;stroke-width:1}
+#map a{cursor:pointer}#map text{fill:#000;stroke:#fff;paint-order:stroke}
+#map circle{fill:none;stroke:#ccc;vector-effect:non-scaling-stroke}#map .yes circle{fill:#d6dcff;stroke:#d6dcff}#map a text{display:none}#map a:hover text{display:block}#map a:hover circle,#map .hi circle{stroke-width:3;stroke:#00e}
+.row.hi .name a.park{text-decoration:underline;color:#00e}
+#chart{position:relative;margin-top:3em}
+/* the same hint as "Drag the ocean" on wenruixu.com, over the box until it has been dragged once */
+.scale .pull{z-index:3;bottom:1.45em;left:clamp(4.6em,var(--x),100% - 4.6em);font-size:1.18em;pointer-events:none}.pull u{display:inline-block;text-decoration:none;color:#00e;animation:nudge 1.2s ease-in-out infinite alternate}.pull u:first-child{--d:-1}
+@keyframes nudge{to{transform:translateX(calc(var(--d,1)*.25em))}}
+@media(prefers-reduced-motion:reduce){.pull u{animation:none}}
+
 .scale,.row{display:grid;grid-template-columns:var(--name) 1fr var(--say);align-items:center}
 .scale div{position:relative;height:1.7em}
 .scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
@@ -34,12 +46,14 @@ button{font:inherit;background:none;border:0;padding:0;text-align:left;cursor:po
 .plot{position:relative;cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .line{position:absolute;z-index:1;top:1.45em;bottom:0;border-left:1px solid #000;pointer-events:none;left:calc(var(--name) + (100% - var(--name) - var(--say))*var(--at))}
 .name{display:flex;justify-content:space-between;padding-right:1em}
+.yes::after{content:" \2713\FE0E" / "";color:#00e}
 .full .name a:not(:hover,:focus-visible){color:#000} /* blue names have a court at the chosen hours */
-.plot{height:2.1em;background:repeating-linear-gradient(90deg,#0002 0 1px,transparent 1px calc(100%*var(--step))),linear-gradient(90deg,transparent var(--dusk),#f0f0f0 var(--dusk))} /* after sunset the paper is light gray */
+.plot{height:2.1em;background:repeating-linear-gradient(90deg,#0002 0 1px,transparent 1px calc(100%*var(--step))),linear-gradient(90deg,transparent var(--dusk),#0000000f var(--dusk))} /* after sunset the paper is light gray */
 .plot i{position:absolute;top:calc(50% - 1px);height:2px;background:#000}
 .plot b{position:absolute;z-index:2;top:50%;transform:translateY(-50%);height:1.45em;border:1.5px solid #00e;background:#dde5ff;color:#00e;text-align:center;line-height:calc(1.45em - 3px)}
 .scale .name,.scale .say{position:static;transform:none}.scale>*{align-self:start}
 .line{z-index:1;bottom:1.45em;border-right:1px solid #000;width:calc((100% - var(--name) - var(--say))*(var(--to) - var(--at)))}
+details{margin-bottom:.7em}summary{color:#00e;cursor:pointer;width:fit-content}summary:hover{text-decoration:underline}details ul{margin:.5em 0 0;padding-left:1.2em}details li{margin-bottom:.25em}
 footer{margin-top:1.4em}
 @media(max-width:700px){#chart .scale{grid-template-columns:1fr}#chart .scale>.name,#chart .scale>.say{display:none}
  .row{grid-template-columns:auto 1fr;margin-top:.5em}.row .plot{grid-row:2;grid-column:1/-1;height:1.5em}.say{text-align:right;font-size:.85em;padding-left:.8em}.name{white-space:nowrap;padding:0;gap:.6em;justify-content:flex-start}
@@ -53,12 +67,22 @@ footer{margin-top:1.4em}
 <h1>Tennis courts near Berkeley</h1>
 <p id="ask">I want to play <select id="day" aria-label="Day"></select> from <select id="time" aria-label="From"></select> to <select id="end" aria-label="To"></select> in <select id="city" aria-label="City"><option value="">any city</option><option>Berkeley</option><option>Oakland</option></select>.</p>
 <p id="answer" aria-live="polite">Loading the free hours…</p>
+<svg id="map" role="img" aria-label="Map of the courts between Berkeley and Oakland"></svg>
 <div id="chart"></div>
 <footer class="small">
-<p>Prices are for Berkeley residents. Oakland’s courts, except Davie, are free when nobody has booked them. It’s a pity Albany doesn’t publish its free hours. <a href="https://www.albanyca.gov/Departments/Recreation-Community-Services/Tennis-Pickleball-Courts">See its courts.</a></p>
-<p><span id="checked">Checked</span> on the booking pages of <a href="https://rec.berkeleyca.gov/CA/berkeley-ca/catalog">Berkeley</a> and <a href="https://cityofoakland.perfectmind.com/Contacts/BookMe4?widgetId=ef709cfd-55bf-4afc-b375-1be4775ff667">Oakland</a>.</p>
+<details><summary>How does this work?</summary>
+<ul>
+<li>The page reads the public booking pages of <a href="https://rec.berkeleyca.gov/CA/berkeley-ca/catalog">Berkeley</a> and <a href="https://cityofoakland.perfectmind.com/Contacts/BookMe4?widgetId=ef709cfd-55bf-4afc-b375-1be4775ff667">Oakland</a>, about every 30 minutes by day. You book there too.</li>
+<li>A court counts only if it is free for all the hours you pick.</li>
+<li>Courts without lights count until about half an hour after sunset, although the cities let you book them later.</li>
+<li>Others pay $10 in Berkeley, and Oakland residents pay $2 less in Oakland.</li>
+<li>Walk-up courts cannot be booked. Oakland’s courts, except Davie, are free when nobody has booked them.</li>
+<li>Parks run from the nearest to downtown Berkeley to the farthest. The map uses data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</li>
+</ul></details>
+<p><span id="checked"></span> Prices are for Berkeley residents. It’s a pity Albany doesn’t publish its free hours. <a href="https://www.albanyca.gov/Departments/Recreation-Community-Services/Tennis-Pickleball-Courts">See its courts.</a></p>
 </footer>
 <!-- raise the number whenever tennis.js changes, so that browsers do not keep the old one -->
-<script src="tennis.js?v=3"></script>
+<script src="map.js?v=1"></script>
+<script src="tennis.js?v=4"></script>
 </body>
 </html>
