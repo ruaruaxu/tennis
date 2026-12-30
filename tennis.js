@@ -63,17 +63,20 @@ function draw() {
   const pick = el('span', 'pick', range([time, end])); pick.style.left = pct((time + end) / 2); hours.append(pick)
   box.append(el('div', 'scale small', el('span', 'name'), hours, el('span', 'say', 'Drag the box')), el('div', 'line'))
 
-  const dusk = sunset(day)
+  const dusk = sunset(day); box.style.setProperty('--dusk', Math.min(Math.max(at(dusk), 0), 1) * 100 + '%')
   for (const p of shown) {
     const plot = el('div', 'plot'), runs = hoursOpen(p), courts = p.courts.filter(c => free(c)), n = courts.length
     for (const [a, z] of runs) { const i = el('i'); i.style.left = pct(a); i.style.width = (at(z) - at(a)) * 100 + '%'; plot.append(i) }
     if (n) { const box = el('b', '', n); box.style.left = pct(time); box.style.width = (at(end) - at(time)) * 100 + '%'; plot.append(box) } // like a box plot: the hours to play are the box
     plot.setAttribute('role', 'img')
     plot.setAttribute('aria-label', `${p.name}: ${n} free ${when}. Some court is free ${runs.map(([a, z]) => `${clock(a)} to ${clock(z)}`).join(', ') || 'at no time'}`)
-    const note = DARK.includes(p.name) && end > dusk ? n ? 'no lights' : '' : WALKUP[p.name] ? `+${WALKUP[p.name]} walk-up` : ''
+    const note = DARK.includes(p.name) && end > dusk + 30 ? n ? 'no lights' : '' : WALKUP[p.name] ? `+${WALKUP[p.name]} walk-up` : ''
     const say = el('span', 'say small', note)
     box.append(el('div', n ? 'row' : 'row full', el('span', 'name', link(p.name, p.url || (courts[0] || p.courts[0]).url), el('span', '', price(p) + '/hr')), plot, say))
   }
+  const mark = el('span', '', `Sunset ${clock(dusk)}`), foot = el('div'); mark.style.left = pct(dusk)
+  if (dusk > start) foot.append(mark)
+  box.append(el('div', 'scale small', el('span', 'name'), foot, el('span', 'say')))
 }
 
 // Drag the box to move the hours, its sides to change one end, and anywhere else to draw new ones
