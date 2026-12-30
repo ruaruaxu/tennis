@@ -8,6 +8,9 @@ const dollars = f => f.map(x => '$' + x).join(' to ')
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 // Nearest to downtown Berkeley first, by the coordinates of OpenStreetMap (Berkeley) and the booking pages (Oakland)
 const NEAR = ['Willard Park', 'Live Oak Park', 'Grove Park', 'Strawberry Creek Park', 'Berkeley Rose Garden', 'Cedar Rose Park', 'San Pablo Park', 'James Kenney Park', 'Bushrod', 'Chabot', 'Mosswood', 'Montclair', 'de Fremery', 'Montclair Senior', 'Davie', 'Athol Plaza', 'Dimond']
+// Courts on Berkeley's list that cannot be booked online, and parks whose city says there are no lights
+const WALKUP = {'Grove Park': 1, 'Berkeley Rose Garden': 1, 'Cedar Rose Park': 1}
+const DARK = ['Berkeley Rose Garden', 'Cedar Rose Park', 'Chabot', 'Athol Plaza']
 let data, today, now, day, time, end // the hours to play, from time to end, in minutes after midnight
 
 const dayName = d => {
@@ -41,11 +44,11 @@ function hoursOpen(p) { // when at least one court is free, as [from, to]
   }
   return out
 }
-function instead(p) { // the closest start at which one court is free for just as long
-  const length = end - time, starts = []
-  for (let t = soonest(); t + length <= CLOSE; t += 30) if (p.courts.some(c => free(c, t, t + length))) starts.push(t)
-  const t = starts.sort((a, b) => Math.abs(a - time) - Math.abs(b - time))[0]
-  return t === undefined ? 'none' : 'or ' + range([t, t + length])
+function sunset(d) { // in Berkeley, in minutes after midnight, to within a few minutes
+  const rad = Math.PI / 180, midnight = Date.parse(d), n = (midnight - Date.parse(d.slice(0, 4) + '-01-01')) / 864e5 + 1, B = 2 * Math.PI * (n - 81) / 364
+  const tilt = 23.45 * rad * Math.sin(2 * Math.PI * (284 + n) / 365), late = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B)
+  const half = Math.acos((Math.sin(-.833 * rad) - Math.sin(37.87 * rad) * Math.sin(tilt)) / (Math.cos(37.87 * rad) * Math.cos(tilt))) / rad
+  return pacific(new Date(midnight + (720 + 4 * 122.27 - late + 4 * half) * 6e4))[1]
 }
 
 function draw() {
@@ -58,39 +61,60 @@ function draw() {
   box.replaceChildren(); box.style.setProperty('--at', at(time)); box.style.setProperty('--to', at(end)); box.style.setProperty('--step', step / (CLOSE - start))
   for (let h = start; h <= CLOSE; h += step) if (Math.abs(h - (time + end) / 2) > (CLOSE - start) / 7) { const s = el('span', '', clock(h)); s.style.left = pct(h); hours.append(s) }
   const pick = el('span', 'pick', range([time, end])); pick.style.left = pct((time + end) / 2); hours.append(pick)
-  box.append(el('div', 'scale small', el('span', 'name'), hours, el('span', 'say')), el('div', 'line'))
+  box.append(el('div', 'scale small', el('span', 'name'), hours, el('span', 'say', 'Drag the box')), el('div', 'line'))
 
+  const dusk = sunset(day)
   for (const p of shown) {
     const plot = el('div', 'plot'), runs = hoursOpen(p), courts = p.courts.filter(c => free(c)), n = courts.length
     for (const [a, z] of runs) { const i = el('i'); i.style.left = pct(a); i.style.width = (at(z) - at(a)) * 100 + '%'; plot.append(i) }
-    if (n) { const dot = el('b', '', n); dot.style.left = pct((time + end) / 2); plot.append(dot) }
+    if (n) { const box = el('b', '', n); box.style.left = pct(time); box.style.width = (at(end) - at(time)) * 100 + '%'; plot.append(box) } // like a box plot: the hours to play are the box
     plot.setAttribute('role', 'img')
     plot.setAttribute('aria-label', `${p.name}: ${n} free ${when}. Some court is free ${runs.map(([a, z]) => `${clock(a)} to ${clock(z)}`).join(', ') || 'at no time'}`)
-    box.append(el('div', 'row', el('span', 'name', link(p.name, p.url || (courts[0] || p.courts[0]).url), el('span', '', price(p))), plot, el('span', 'say', n ? '' : instead(p))))
+    const note = DARK.includes(p.name) && end > dusk ? n ? 'no lights' : '' : WALKUP[p.name] ? `+${WALKUP[p.name]} walk-up` : ''
+    const say = el('span', 'say small', note)
+    box.append(el('div', n ? 'row' : 'row full', el('span', 'name', link(p.name, p.url || (courts[0] || p.courts[0]).url), el('span', '', price(p) + '/hr')), plot, say))
   }
 }
 
-let held // the plot and the minute where the drag began
-const minute = e => Math.min(Math.max(Math.round((from() + (e.clientX - held.left) / held.width * (CLOSE - from())) / 30) * 30, soonest()), CLOSE)
-$('chart').onpointerdown = e => { // a click moves the hours, a drag draws new ones
-  const p = e.target.closest('.plot'); if (!p) return
-  const r = p.getBoundingClientRect(); held = {left: r.left, width: r.width}; held.at = minute(e)
+// Drag the box to move the hours, its sides to change one end, and anywhere else to draw new ones
+let held
+const spot = (e, r) => from() + (e.clientX - r.left) / r.width * (CLOSE - from()) // the minute under the pointer
+const snap = m => Math.min(Math.max(Math.round(m / 30) * 30, soonest()), CLOSE)
+function grip(e, r) {
+  const m = spot(e, r), near = (e.pointerType === 'touch' ? 14 : 7) / r.width * (CLOSE - from())
+  return Math.abs(m - time) < near && m < (time + end) / 2 ? 'time' : Math.abs(m - end) < near ? 'end' : m > time && m < end ? 'box' : 'new'
 }
-addEventListener('pointermove', e => {
-  if (!held) return
-  const m = minute(e); if (m === held.at && !held.moved) return
+$('chart').onpointerdown = e => {
+  const p = e.target.closest('.plot'); if (!p || e.button) return
+  const r = p.getBoundingClientRect()
+  held = {r, part: grip(e, r), at: spot(e, r), time, end}
+  $('chart').setPointerCapture(e.pointerId) // the rows are drawn again on every step, the chart stays
+}
+$('chart').onpointermove = e => {
+  if (!held) { // show what a drag would do
+    const p = e.target.closest('.plot'); if (p) p.style.cursor = {time: 'ew-resize', end: 'ew-resize', box: 'grab', new: 'crosshair'}[grip(e, p.getBoundingClientRect())]
+    return
+  }
+  const m = spot(e, held.r); let a = held.time, b = held.end
+  if (Math.abs(m - held.at) * held.r.width / (CLOSE - from()) < 4 && !held.moved) return
   held.moved = true
-  const a = Math.min(held.at, m, CLOSE - 60), b = Math.max(held.at, m, a + 60)
+  if (held.part === 'time') a = Math.min(snap(m), b - 60)
+  else if (held.part === 'end') b = Math.max(snap(m), a + 60)
+  else if (held.part === 'box') { const length = b - a; a = Math.min(snap(a + m - held.at), CLOSE - length); b = a + length }
+  else { a = Math.min(snap(Math.min(m, held.at)), CLOSE - 60); b = Math.max(snap(Math.max(m, held.at)), a + 60) }
   if (a !== time || b !== end) { time = a; end = b; draw() }
-})
-addEventListener('pointerup', () => { if (held && !held.moved) { const length = end - time; time = Math.min(held.at, CLOSE - length); end = time + length; draw() } held = null })
-addEventListener('pointercancel', () => { held = null })
+}
+$('chart').onpointerup = () => { // a click beside the box brings it there
+  if (held && !held.moved && held.part === 'new') { const length = end - time; time = Math.min(snap(held.at - length / 2), CLOSE - length); end = time + length; draw() }
+  held = null
+}
+$('chart').onpointercancel = () => { held = null }
 
 fetch('data.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
   data = d; [today, now] = pacific(new Date())
   const days = data.days.filter(x => x > today || x === today && now <= CLOSE - 60)
   const [checkedDay, checkedAt] = pacific(new Date(data.checked)), age = Math.round((Date.now() - Date.parse(data.checked)) / 36e5)
-  $('checked').textContent = `Checked at ${clock(checkedAt)} ${checkedDay === today ? 'today' : 'on ' + checkedDay}.${age >= 1 ? ` That was ${count(age, 'hour')} ago, so confirm on the booking page.` : ''}`
+  $('checked').textContent = `Checked at ${clock(checkedAt)} ${checkedDay === today ? 'today' : 'on ' + checkedDay}${age >= 1 ? `, ${count(age, 'hour')} ago,` : ''}`
   if (!days.length) { $('answer').textContent = 'The free hours are out of date. Please use the booking pages below.'; return }
   day = days[0]; time = day === today ? 0 : 9 * 60; end = time + 120
   $('day').replaceChildren(...days.map(x => new Option(dayName(x), x)))
