@@ -54,16 +54,30 @@ function sunset(d) { // in Berkeley, in minutes after midnight, to within a few 
 
 const dark = d => Math.round((sunset(d) + 30) / 30) * 30 // too dark to play without lights, about half an hour after sunset
 
-function map(shown) { // a dot for every park, blue like its name when a court is free
-  const m = $('map')
-  m.setAttribute('viewBox', `0 0 ${MAP.w} ${MAP.h}`)
-  const u = 1 / (m.getScreenCTM()?.a || 1) // one pixel, in the units of the map
-  m.replaceChildren(svg('path', {class: 'shore', d: MAP.shore}))
-  for (const [p, row, n] of shown) {
-    const [x, y] = MAP.at[p.name], name = row.querySelector('a'), right = x > 600; name.classList.add('park')
-    const a = svg('a', {href: name.href, class: n ? 'yes' : '', 'aria-label': p.name}, svg('circle', {cx: x, cy: y, r: 9 * u}), svg('text', {x: right ? x - 14 * u : x + 14 * u, y: y + 5 * u, 'font-size': 15 * u, 'stroke-width': 4 * u, 'text-anchor': right ? 'end' : 'start'}, p.name))
-    a.onpointerenter = () => row.classList.add('hi'); a.onpointerleave = () => row.classList.remove('hi')
-    row.onpointerenter = () => { a.classList.add('hi'); m.append(a) }; row.onpointerleave = () => a.classList.remove('hi')
+function map(shown) { // every park, with the number that its box has in the chart
+  const m = $('map'), all = Object.values(MAP.at), {width: W, height: H} = m.getBoundingClientRect(), r = 10
+  const [x0, x1, y0, y1] = [Math.min(...all.map(p => p[0])), Math.max(...all.map(p => p[0])), Math.min(...all.map(p => p[1])), Math.max(...all.map(p => p[1]))]
+  const beside = innerWidth > 1000, page = document.body.getBoundingClientRect(), land = parseFloat(getComputedStyle(document.body).paddingLeft)
+  const [l, t, w, h] = beside ? [page.left + 78, 90, land - 130, H - 170] : [60, 34, W - 90, H - 60] // where the parks go
+  const k = Math.min(w / (x1 - x0), h / (y1 - y0)), dx = l + (w - (x1 - x0) * k) / 2 - x0 * k, dy = t + (h - (y1 - y0) * k) / 2 - y0 * k
+  const pins = shown.map(([p, row, n]) => ({p, row, n, x: MAP.at[p.name][0] * k + dx, y: MAP.at[p.name][1] * k + dy, r: n ? r : 4.5}))
+  for (let i = 0; i < 20; i++) for (const a of pins) for (const b of pins) { // parks next to each other stand side by side
+    const d = Math.hypot(a.x - b.x, a.y - b.y) || 1, gap = a.r + b.r + 3 - d
+    if (a !== b && gap > 0) { const s = gap / d / 2, [ex, ey] = [(a.x - b.x) * s, (a.y - b.y) * s]; a.x += ex; a.y += ey; b.x -= ex; b.y -= ey }
+  }
+  const town = (name, x, y) => svg('text', {x: x * k + dx, y: y * k + dy, 'font-size': 15, 'text-anchor': 'middle'}, name)
+  m.replaceChildren(svg('defs', {}, svg('pattern', {id: 'sea', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: `scale(${1 / k})`}, svg('path', {d: 'M-1 7L7 -1M-1 1L1 -1M5 7L7 5'}))),
+    svg('clipPath', {id: 'edge'}, svg('rect', {x: 0, y: 0, width: beside ? page.left + land - 24 : W, height: H})),
+    svg('g', {'clip-path': 'url(#edge)'}, svg('path', {class: 'water', d: MAP.water, transform: `translate(${dx} ${dy}) scale(${k})`})), town('Berkeley', 560, 235), town('Oakland', 480, 835))
+  for (const {p, row, n, x, y, r} of pins) {
+    const name = row.querySelector('a'), side = Math.max(70, Math.min(W - 70, x)); name.classList.add('park')
+    const a = svg('a', {href: name.href, class: n ? 'yes' : '', 'aria-label': p.name}, svg('circle', {cx: x, cy: y, r}), ...(n ? [svg('text', {class: 'n', x, y: y + 5, 'font-size': 14}, n)] : []), svg('text', {class: 'who', x: side, y: y - r - 6, 'font-size': 15}, p.name))
+    const show = on => { // the line runs from the park to its name, or the name comes to the park when its row is out of sight
+      a.classList.toggle('hi', on); row.classList.toggle('hi', on); $('join')?.remove(); if (!on) return
+      const to = name.getBoundingClientRect(), ty = to.top + to.height / 2, far = !beside || ty < 0 || ty > H; a.classList.toggle('far', far)
+      if (!far) { const d = Math.hypot(to.left - 6 - x, ty - y); m.insertBefore(svg('path', {id: 'join', d: `M${x + (to.left - 6 - x) / d * r} ${y + (ty - y) / d * r}L${to.left - 6} ${ty}`}), m.querySelector('a')) }
+    }
+    a.onpointerenter = row.onpointerenter = () => show(true); a.onpointerleave = row.onpointerleave = () => show(false)
     m.append(a)
   }
 }
