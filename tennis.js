@@ -8,7 +8,7 @@ const dollars = f => f.map(x => '$' + x).join(' to ')
 const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 // Nearest to downtown Berkeley first, by the coordinates of OpenStreetMap (Berkeley) and the booking pages (Oakland)
 const NEAR = ['Willard Park', 'Live Oak Park', 'Grove Park', 'Strawberry Creek Park', 'Berkeley Rose Garden', 'Cedar Rose Park', 'San Pablo Park', 'James Kenney Park', 'Bushrod', 'Chabot', 'Mosswood', 'Montclair', 'de Fremery', 'Montclair Senior', 'Davie', 'Athol Plaza', 'Dimond']
-let data, today, now, day, time
+let data, today, now, day, time, end // the hours to play, from time to end, in minutes after midnight
 
 const dayName = d => {
   const gap = Math.round((Date.parse(d) - Date.parse(today)) / 864e5)
@@ -17,14 +17,14 @@ const dayName = d => {
 const rank = p => (NEAR.indexOf(p.name) + 1) || 99
 const parks = () => data.parks.filter(p => !$('city').value || p.city === $('city').value).sort((a, b) => rank(a) - rank(b))
 
-function fillTimes() {
-  const first = soonest()
-  if (time < first) time = first
-  $('time').replaceChildren(...Array.from({length: (CLOSE - 60 - first) / 30 + 1}, (_, i) => new Option(clock(first + i * 30), first + i * 30)))
-  $('time').value = time
+const times = (id, a, b, v) => { $(id).replaceChildren(...Array.from({length: (b - a) / 30 + 1}, (_, i) => new Option(clock(a + i * 30), a + i * 30))); $(id).value = v }
+function fillTimes() { // at least an hour, within the hours that are left
+  const length = Math.max(60, end - time)
+  time = Math.min(Math.max(time, soonest()), CLOSE - 60); end = Math.min(time + length, CLOSE)
+  times('time', soonest(), CLOSE - 60, time); times('end', time + 60, CLOSE, end)
 }
 
-const free = c => c.free[day].find(([a, b]) => a <= time && b >= time + 60)
+const free = (c, a = time, b = end) => c.free[day].some(([x, y]) => x <= a && y >= b)
 const el = (tag, cls, ...inside) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inside); return e }
 const link = (text, url) => { const a = el('a', '', text); a.href = url; return a }
 const price = p => dollars(p.fee[p.city === 'Berkeley' ? 0 : 1]) // what a Berkeley resident pays
@@ -41,45 +41,50 @@ function hoursOpen(p) { // when at least one court is free, as [from, to]
   }
   return out
 }
-function best(p) { // the court that stays free longest from the chosen time, or else the next one to come free
-  const open = p.courts.filter(free).map(c => [c, free(c)]).sort((a, b) => b[1][1] - a[1][1])[0]
-  if (open) return {court: open[0], text: range([time, open[1][1]]), until: open[1][1]}
-  const later = p.courts.flatMap(c => c.free[day].filter(([a, b]) => a > time && b >= a + 60).map(f => [c, f])).sort((a, b) => a[1][0] - b[1][0] || b[1][1] - a[1][1])[0]
-  return later ? {court: later[0], text: `from ${clock(later[1][0])}`} : {court: p.courts[0], text: 'none'}
+function instead(p) { // the closest start at which one court is free for just as long
+  const length = end - time, starts = []
+  for (let t = soonest(); t + length <= CLOSE; t += 30) if (p.courts.some(c => free(c, t, t + length))) starts.push(t)
+  const t = starts.sort((a, b) => Math.abs(a - time) - Math.abs(b - time))[0]
+  return t === undefined ? 'none' : 'or ' + range([t, t + length])
 }
 
 function draw() {
   fillTimes()
   const start = from(), at = m => (m - start) / (CLOSE - start), pct = m => at(m) * 100 + '%', shown = parks()
-  const total = shown.flatMap(p => p.courts).filter(free).length, when = `at ${clock(time)} ${dayName(day)}`
-  $('answer').replaceChildren(el('b', '', total ? `${count(total, 'court')} ${total === 1 ? 'is' : 'are'} free ${when}.` : `No court is free for a full hour ${when}.`))
+  const total = shown.flatMap(p => p.courts).filter(c => free(c)).length, when = `from ${range([time, end]).replace('–', ' to ')} ${dayName(day)}`
+  $('answer').replaceChildren(el('b', '', total ? `${count(total, 'court')} ${total === 1 ? 'is' : 'are'} free ${when}.` : `No court is free ${when}.`))
 
   const box = $('chart'), hours = el('div'), step = CLOSE - start > 600 ? 180 : CLOSE - start > 300 ? 120 : 60
-  box.replaceChildren(); box.style.setProperty('--at', at(time)); box.style.setProperty('--step', step / (CLOSE - start))
-  for (let h = start; h <= CLOSE; h += step) if (Math.abs(h - time) > (CLOSE - start) / 9) { const s = el('span', '', clock(h)); s.style.left = pct(h); hours.append(s) }
-  const pick = el('span', 'pick', clock(time)); pick.style.left = pct(time); hours.append(pick)
-  box.append(el('div', 'scale small', el('span', 'name'), hours, el('span', 'say', 'You can play')), el('div', 'line'))
+  box.replaceChildren(); box.style.setProperty('--at', at(time)); box.style.setProperty('--to', at(end)); box.style.setProperty('--step', step / (CLOSE - start))
+  for (let h = start; h <= CLOSE; h += step) if (Math.abs(h - (time + end) / 2) > (CLOSE - start) / 7) { const s = el('span', '', clock(h)); s.style.left = pct(h); hours.append(s) }
+  const pick = el('span', 'pick', range([time, end])); pick.style.left = pct((time + end) / 2); hours.append(pick)
+  box.append(el('div', 'scale small', el('span', 'name'), hours, el('span', 'say')), el('div', 'line'))
 
   for (const p of shown) {
-    const plot = el('div', 'plot'), b = best(p), runs = hoursOpen(p), n = p.courts.filter(free).length
-    const bar = (cls, a, z) => { const i = el('i', cls); i.style.left = pct(a); i.style.width = (at(z) - at(a)) * 100 + '%'; plot.append(i) }
-    for (const [a, z] of runs) bar('', a, z)
-    if (n) { bar('mine', time, b.until); const dot = el('b', '', n); dot.style.left = pct(time); plot.append(dot) }
+    const plot = el('div', 'plot'), runs = hoursOpen(p), courts = p.courts.filter(c => free(c)), n = courts.length
+    for (const [a, z] of runs) { const i = el('i'); i.style.left = pct(a); i.style.width = (at(z) - at(a)) * 100 + '%'; plot.append(i) }
+    if (n) { const dot = el('b', '', n); dot.style.left = pct((time + end) / 2); plot.append(dot) }
     plot.setAttribute('role', 'img')
     plot.setAttribute('aria-label', `${p.name}: ${n} free ${when}. Some court is free ${runs.map(([a, z]) => `${clock(a)} to ${clock(z)}`).join(', ') || 'at no time'}`)
-    const say = el('span', 'say', el(n ? 'b' : 'span', '', b.text))
-    box.append(el('div', 'row', el('span', 'name', link(p.name, p.url || b.court.url), el('span', '', price(p))), plot, say))
+    box.append(el('div', 'row', el('span', 'name', link(p.name, p.url || (courts[0] || p.courts[0]).url), el('span', '', price(p))), plot, el('span', 'say', n ? '' : instead(p))))
   }
 }
 
-let held // the plot column, while the line is dragged
-const move = e => {
-  const t = Math.min(Math.max(Math.round((from() + (e.clientX - held.left) / held.width * (CLOSE - from())) / 30) * 30, soonest()), CLOSE - 60)
-  if (t !== time) { time = t; draw() }
+let held // the plot and the minute where the drag began
+const minute = e => Math.min(Math.max(Math.round((from() + (e.clientX - held.left) / held.width * (CLOSE - from())) / 30) * 30, soonest()), CLOSE)
+$('chart').onpointerdown = e => { // a click moves the hours, a drag draws new ones
+  const p = e.target.closest('.plot'); if (!p) return
+  const r = p.getBoundingClientRect(); held = {left: r.left, width: r.width}; held.at = minute(e)
 }
-$('chart').onpointerdown = e => { const p = e.target.closest('.plot'); if (p) { held = p.getBoundingClientRect(); move(e) } }
-addEventListener('pointermove', e => { if (held) move(e) })
-addEventListener('pointerup', () => { held = null }); addEventListener('pointercancel', () => { held = null })
+addEventListener('pointermove', e => {
+  if (!held) return
+  const m = minute(e); if (m === held.at && !held.moved) return
+  held.moved = true
+  const a = Math.min(held.at, m, CLOSE - 60), b = Math.max(held.at, m, a + 60)
+  if (a !== time || b !== end) { time = a; end = b; draw() }
+})
+addEventListener('pointerup', () => { if (held && !held.moved) { const length = end - time; time = Math.min(held.at, CLOSE - length); end = time + length; draw() } held = null })
+addEventListener('pointercancel', () => { held = null })
 
 fetch('data.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
   data = d; [today, now] = pacific(new Date())
@@ -87,10 +92,11 @@ fetch('data.json', {cache: 'no-cache'}).then(r => r.json()).then(d => {
   const [checkedDay, checkedAt] = pacific(new Date(data.checked)), age = Math.round((Date.now() - Date.parse(data.checked)) / 36e5)
   $('checked').textContent = `Checked at ${clock(checkedAt)} ${checkedDay === today ? 'today' : 'on ' + checkedDay}.${age >= 1 ? ` That was ${count(age, 'hour')} ago, so confirm on the booking page.` : ''}`
   if (!days.length) { $('answer').textContent = 'The free hours are out of date. Please use the booking pages below.'; return }
-  day = days[0]; time = day === today ? 0 : 9 * 60
+  day = days[0]; time = day === today ? 0 : 9 * 60; end = time + 120
   $('day').replaceChildren(...days.map(x => new Option(dayName(x), x)))
   $('day').onchange = () => { day = $('day').value; draw() }
-  $('time').onchange = () => { time = +$('time').value; draw() }
+  $('time').onchange = () => { const length = end - time; time = +$('time').value; end = time + length; draw() }
+  $('end').onchange = () => { end = +$('end').value; draw() }
   $('city').onchange = draw
   draw()
 }, () => { $('answer').textContent = 'The free hours did not load. Please reload the page.' })

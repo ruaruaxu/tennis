@@ -1,7 +1,7 @@
 """Read the free hours of public tennis courts in Berkeley and Oakland and write them to data.json.
 
 Only pages that anyone can open without signing in are read. Albany's booking site turns automated
-readers away, so its courts are listed in index.html without times.
+readers away, so index.html only links to its courts.
 """
 import base64, datetime as dt, http.cookiejar, json, re, sys, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
