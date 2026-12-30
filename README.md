@@ -13,4 +13,4 @@ python fetch.py
 python -m http.server 8000
 ```
 
-Inspired by Bohan Lyu's page of Berkeley courts. © Wenrui Xu
+© Wenrui Xu
