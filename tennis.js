@@ -67,8 +67,8 @@ function map(shown) { // every park, with the number that its box has in the cha
   }
   const town = (name, x, y) => svg('text', {x: x * k + dx, y: y * k + dy, 'font-size': 15, 'text-anchor': 'middle'}, name)
   m.replaceChildren(svg('defs', {}, svg('pattern', {id: 'sea', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: `scale(${1 / k})`}, svg('path', {d: 'M-1 7L7 -1M-1 1L1 -1M5 7L7 5'}))),
-    svg('clipPath', {id: 'edge'}, svg('rect', {x: 0, y: 0, width: beside ? page.left + land - 24 : W, height: H})),
-    svg('g', {'clip-path': 'url(#edge)'}, svg('path', {class: 'water', d: MAP.water, transform: `translate(${dx} ${dy}) scale(${k})`})), town('Berkeley', 560, 235), town('Oakland', 480, 835))
+    svg('path', {class: 'water', d: MAP.water, transform: `translate(${dx} ${dy}) scale(${k})`}),
+    svg('path', {class: 'campus', d: MAP.campus, transform: `translate(${dx} ${dy}) scale(${k})`}), svg('text', {x: 574 * k + dx + 8, y: 262 * k + dy + 5, 'font-size': 15}, 'UC Berkeley'), town('Oakland', 480, 835))
   for (const {p, row, n, x, y, r} of pins) {
     const name = row.querySelector('a'), side = Math.max(70, Math.min(W - 70, x)); name.classList.add('park')
     const a = svg('a', {href: name.href, class: n ? 'yes' : '', 'aria-label': p.name}, svg('circle', {cx: x, cy: y, r}), ...(n ? [svg('text', {class: 'n', x, y: y + 5, 'font-size': 14}, n)] : []), svg('text', {class: 'who', x: side, y: y - r - 6, 'font-size': 15}, p.name))
@@ -90,7 +90,7 @@ function draw() {
 
   const box = $('chart'), hours = el('div'), step = CLOSE - start > 600 ? 180 : CLOSE - start > 300 ? 120 : 60
   box.replaceChildren(); box.style.setProperty('--at', at(time)); box.style.setProperty('--to', at(end)); box.style.setProperty('--step', step / (CLOSE - start))
-  for (let h = start; h <= CLOSE; h += step) if (Math.abs(h - (time + end) / 2) > (CLOSE - start) / 7) { const s = el('span', '', clock(h)); s.style.left = pct(h); hours.append(s) }
+  for (let h = start; h <= CLOSE; h += step) if (Math.abs(h - (time + end) / 2) > (CLOSE - start) / (innerWidth > 700 ? 7 : 4.2)) { const s = el('span', '', clock(h)); s.style.left = pct(h); hours.append(s) }
   const pick = el('span', 'pick', range([time, end])); pick.style.left = pct((time + end) / 2); hours.append(pick)
   if (!dragged) { const hint = el('span', 'pull'); hint.innerHTML = '<u>←</u> Drag the box 🎾 <u>→</u>'; hint.setAttribute('aria-hidden', 'true'); hint.style.setProperty('--x', pick.style.left); hours.append(hint) }
   box.append(el('div', 'scale small', el('span', 'name'), hours, el('span', 'say')), el('div', 'line'))
