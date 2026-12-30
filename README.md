@@ -1,6 +1,6 @@
 # Tennis courts near Berkeley
 
-Pick a day, a time and a city, and see every public court that is free for at least an hour. Each blue line in the chart is one court.
+Pick a day and a time, or drag across the chart, and see every public court that is free. Each blue line is one court. Parks are listed from the nearest to downtown Berkeley, with the price for Berkeley residents.
 
 - `fetch.py` reads the free hours from the public booking pages of Berkeley (CivicRec) and Oakland (PerfectMind) without signing in, and writes `data.json`. It uses only the Python standard library.
 - `index.html` and `tennis.js` draw the page. There is no build step.
