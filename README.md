@@ -13,4 +13,4 @@ python fetch.py
 python -m http.server 8000
 ```
 
-© Wenrui Xu
+© 2026 [Wenrui Xu](https://wenruixu.com). Design and code under [CC BY-NC 4.0](LICENSE): borrow from them for noncommercial use, and say where they come from.
